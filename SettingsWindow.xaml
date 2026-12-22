@@ -78,9 +78,10 @@
                             </ComboBox>
                             <TextBlock Text="seconds" Foreground="#CBD5E1" VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBlock Text="Tip: Skips frozen/unchanged screens automatically to save API quota."
+                        <TextBlock Text="Manual Look (Alt+M) reads the last ~8s clip + audio. Auto Watch reads a full-interval clip (e.g. 30s/60s), skipping static frames."
                                    Foreground="#64748B"
                                    FontSize="10.5"
+                                   TextWrapping="Wrap"
                                    Margin="20,0,0,2" />
 
                         <Border Background="#1E293B" BorderBrush="#33FBBF24" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,14,0,0">

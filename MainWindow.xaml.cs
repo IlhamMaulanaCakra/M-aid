@@ -52,8 +52,9 @@ public partial class MainWindow : Window
     // Peek toast auto-hide timer when sidebar is tucked away
     private readonly DispatcherTimer _peekHideTimer;
 
-    // System tray icon & native WASAPI audio engine
+    // System tray icon, native WASAPI audio engine & rolling mini-clip buffer
     private readonly AudioCaptureService _audioService = new();
+    private readonly RollingScreenClipBuffer _clipBuffer = new();
     private readonly DispatcherTimer _micMaxTimer;
     private WinForms.NotifyIcon? _trayIcon;
     private HwndSource? _hwndSource;
@@ -141,12 +142,14 @@ public partial class MainWindow : Window
         _windowWatcherTimer.Start();
         ConfigurePeriodicVisionTimer();
         ConfigureDesktopAudioLoopback();
+        _clipBuffer.Start(() => _state.PrivacyShieldEnabled);
     }
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         StateRepository.Save(_state);
         _audioService.Dispose();
+        _clipBuffer.Dispose();
 
         if (_hwndSource is not null)
         {
@@ -580,41 +583,50 @@ public partial class MainWindow : Window
         {
             SetMood(MaidMood.Thinking);
 
-            var capture = await Task.Run(() => ScreenCaptureService.CapturePrimaryScreen(_state.PrivacyShieldEnabled));
-            if (!string.IsNullOrWhiteSpace(capture.ActiveWindow.Title))
+            // Two clip modes:
+            // - Manual (Alt+M / Look): last 8 seconds (5-10s window), up to 4 chronological frames + 8s audio
+            // - Automatic (timely glance): full configured interval (e.g. 30s, 60s), up to 5 frames + 10s audio
+            double clipWindowSec = isPeriodic ? Math.Max(10, _state.PeriodicVisionSeconds) : 8.0;
+            int maxFrames = isPeriodic ? 5 : 4;
+            int audioSec = isPeriodic ? 10 : 8;
+
+            var clip = await Task.Run(() =>
+                _clipBuffer.SnapshotClip(clipWindowSec, maxFrames, _state.PrivacyShieldEnabled)
+            );
+            if (!string.IsNullOrWhiteSpace(clip.ActiveWindow.Title))
             {
-                ActiveWindowLabel.Text = $"👁 {capture.ActiveWindow.Title}";
+                ActiveWindowLabel.Text = $"👁 {clip.ActiveWindow.Title}";
             }
 
-            if (!capture.Allowed)
+            if (!clip.Allowed)
             {
                 if (!isPeriodic)
                 {
-                    AppendChatBubble("assistant", capture.BlockedReason ?? "Privacy Shield paused screen capture.", MaidMood.Idle);
+                    AppendChatBubble("assistant", clip.BlockedReason ?? "Privacy Shield paused clip capture.", MaidMood.Idle);
                 }
                 return;
             }
 
-            // Snapshot last ~6s of desktop audio (instant from ring buffer; skipped if silent or on a call)
+            // Snapshot recent desktop audio (instant from 10s ring buffer; skipped if silent or on a call)
             AudioClipResult? desktopAudio = _state.DesktopAudioEnabled
-                ? _audioService.SnapshotRecentDesktopAudio(_state.PrivacyShieldEnabled, capture.ActiveWindow)
+                ? _audioService.SnapshotRecentDesktopAudio(_state.PrivacyShieldEnabled, clip.ActiveWindow, audioSec)
                 : null;
             bool heardAudio = desktopAudio?.HasAudio == true;
 
             // Smart Visual Diff + Self-Learned Engagement check for periodic glances
-            // If real desktop audio (music/game/video) is playing, still allow commenting even if pixels barely moved!
-            if (isPeriodic && capture.FrameFingerprint is not null)
+            // If real motion happened across the clip OR desktop audio is playing, keep commenting!
+            if (isPeriodic && clip.LatestFingerprint is not null)
             {
-                if (!SelfLearningService.ShouldSpeakForApp(_state, capture.ActiveWindow.ProcessName))
+                if (!SelfLearningService.ShouldSpeakForApp(_state, clip.ActiveWindow.ProcessName))
                 {
                     ConfigurePeriodicVisionTimer();
                     return;
                 }
 
-                var diffPct = ScreenCaptureService.ComputeFrameDiffPercent(_lastPeriodicFingerprint, capture.FrameFingerprint);
-                var sameTitle = string.Equals(_lastPeriodicWindowTitle, capture.ActiveWindow.Title, StringComparison.OrdinalIgnoreCase);
+                var diffPct = ScreenCaptureService.ComputeFrameDiffPercent(_lastPeriodicFingerprint, clip.LatestFingerprint);
+                var sameTitle = string.Equals(_lastPeriodicWindowTitle, clip.ActiveWindow.Title, StringComparison.OrdinalIgnoreCase);
 
-                if (diffPct < 2.2 && sameTitle && !heardAudio && _consecutiveSkips < 3)
+                if (diffPct < 2.2 && clip.Frames.Count <= 1 && sameTitle && !heardAudio && _consecutiveSkips < 3)
                 {
                     _consecutiveSkips++;
                     ConfigurePeriodicVisionTimer();
@@ -622,14 +634,14 @@ public partial class MainWindow : Window
                 }
 
                 _consecutiveSkips = 0;
-                _lastPeriodicFingerprint = capture.FrameFingerprint;
-                _lastPeriodicWindowTitle = capture.ActiveWindow.Title;
+                _lastPeriodicFingerprint = clip.LatestFingerprint;
+                _lastPeriodicWindowTitle = clip.ActiveWindow.Title;
             }
 
             var result = await GeminiVisionService.SendAsync(
                 _state,
                 prompt,
-                capture,
+                clip,
                 isPeriodic,
                 audioClip: desktopAudio,
                 audioIsUserVoice: false
@@ -647,7 +659,6 @@ public partial class MainWindow : Window
             }
             if (isPeriodic)
             {
-                // Re-jitter next tick so her cadence feels natural instead of metronomic
                 ConfigurePeriodicVisionTimer();
             }
 
@@ -656,7 +667,7 @@ public partial class MainWindow : Window
                 result,
                 recordUserTurn: !isPeriodic,
                 badgePrefix: null,
-                sourceProcess: capture.ActiveWindow.ProcessName
+                sourceProcess: clip.ActiveWindow.ProcessName
             );
         }
         finally
@@ -701,19 +712,31 @@ public partial class MainWindow : Window
         {
             SetMood(MaidMood.Thinking);
 
-            ScreenCaptureResult? capture = null;
+            ScreenClipResult? clip = null;
+            AudioClipResult? desktopAudio = null;
             if (includeScreen)
             {
-                capture = await Task.Run(() => ScreenCaptureService.CapturePrimaryScreen(_state.PrivacyShieldEnabled));
-                if (!capture.Allowed)
+                clip = await Task.Run(() => _clipBuffer.SnapshotClip(8.0, 4, _state.PrivacyShieldEnabled));
+                if (!clip.Allowed)
                 {
-                    AppendChatBubble("assistant", capture.BlockedReason ?? "Privacy Shield paused capture.", MaidMood.Idle);
+                    AppendChatBubble("assistant", clip.BlockedReason ?? "Privacy Shield paused capture.", MaidMood.Idle);
                     return;
+                }
+                if (_state.DesktopAudioEnabled)
+                {
+                    desktopAudio = _audioService.SnapshotRecentDesktopAudio(_state.PrivacyShieldEnabled, clip.ActiveWindow, 8);
                 }
             }
 
-            var result = await GeminiVisionService.SendAsync(_state, text, capture, isPeriodicCheckIn: false);
-            ApplyGeminiResult(text, result, recordUserTurn: true, badgePrefix: null, sourceProcess: capture?.ActiveWindow.ProcessName);
+            var result = await GeminiVisionService.SendAsync(
+                _state,
+                text,
+                clip,
+                isPeriodicCheckIn: false,
+                audioClip: desktopAudio,
+                audioIsUserVoice: false
+            );
+            ApplyGeminiResult(text, result, recordUserTurn: true, badgePrefix: null, sourceProcess: clip?.ActiveWindow.ProcessName);
         }
         finally
         {
@@ -965,10 +988,10 @@ public partial class MainWindow : Window
         VoiceMicBtn.Content = "🎙";
         VoiceMicBtn.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
 
-        var clip = await Task.Run(() => _audioService.StopMicRecording());
-        if (!clip.HasAudio)
+        var micClip = await Task.Run(() => _audioService.StopMicRecording());
+        if (!micClip.HasAudio)
         {
-            AppendChatBubble("assistant", clip.SkipReason ?? "Didn't catch that, Master—try speaking a bit closer!", MaidMood.Thinking);
+            AppendChatBubble("assistant", micClip.SkipReason ?? "Didn't catch that, Master—try speaking a bit closer!", MaidMood.Thinking);
             return;
         }
 
@@ -976,22 +999,22 @@ public partial class MainWindow : Window
         SendChatBtn.IsEnabled = false;
         try
         {
-            AppendChatBubble("user", $"🎙 [Voice message • {clip.DurationSeconds:0.0}s]", null);
+            AppendChatBubble("user", $"🎙 [Voice message • {micClip.DurationSeconds:0.0}s]", null);
             SetMood(MaidMood.Thinking);
 
-            ScreenCaptureResult? capture = null;
+            ScreenClipResult? screenClip = null;
             if (AttachScreenCheck.IsChecked == true)
             {
-                capture = await Task.Run(() => ScreenCaptureService.CapturePrimaryScreen(_state.PrivacyShieldEnabled));
-                if (!capture.Allowed) capture = null;
+                screenClip = await Task.Run(() => _clipBuffer.SnapshotClip(8.0, 4, _state.PrivacyShieldEnabled));
+                if (!screenClip.Allowed) screenClip = null;
             }
 
             var result = await GeminiVisionService.SendAsync(
                 _state,
                 "Listen carefully to Master's voice message and reply naturally in character!",
-                capture,
+                screenClip,
                 isPeriodicCheckIn: false,
-                audioClip: clip,
+                audioClip: micClip,
                 audioIsUserVoice: true
             );
 
@@ -1000,7 +1023,7 @@ public partial class MainWindow : Window
                 result,
                 recordUserTurn: true,
                 badgePrefix: null,
-                sourceProcess: capture?.ActiveWindow.ProcessName
+                sourceProcess: screenClip?.ActiveWindow.ProcessName
             );
         }
         finally

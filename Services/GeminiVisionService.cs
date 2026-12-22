@@ -80,7 +80,7 @@ public static class GeminiVisionService
     public static async Task<GeminiReplyResult> SendAsync(
         MaidDesktopState state,
         string userPrompt,
-        ScreenCaptureResult? screenCapture = null,
+        ScreenClipResult? screenClip = null,
         bool isPeriodicCheckIn = false,
         AudioClipResult? audioClip = null,
         bool audioIsUserVoice = false)
@@ -91,7 +91,7 @@ public static class GeminiVisionService
             return new GeminiReplyResult(
                 Success: false,
                 Mood: MaidMood.Strict,
-                Reply: "Master, click 🧠 Mind → API & Vision and paste your Google AI Studio key first so I can think, see & hear!",
+                Reply: "Master, click 🧠 Mind → API & Vision and paste your Google AI Studio key first so I can think, watch clips & hear!",
                 UsedModel: "none",
                 Actions: []
             );
@@ -100,8 +100,18 @@ public static class GeminiVisionService
         var vibe = EmotionAndWatcherService.DetectUserVibe(userPrompt);
         var bond = EmotionAndWatcherService.GetBondInfo(state.BondXp);
         var hasAudio = audioClip?.HasAudio == true && !string.IsNullOrWhiteSpace(audioClip.Base64Wav);
-        var systemInstruction = BuildSystemPrompt(state, bond, vibe, screenCapture?.ActiveWindow, isPeriodicCheckIn, hasAudio, audioIsUserVoice);
-        var payloadObj = BuildRequestBody(state, systemInstruction, userPrompt, screenCapture?.Base64Jpeg, hasAudio ? audioClip!.Base64Wav : null);
+        var frameCount = screenClip?.Frames.Count ?? 0;
+        var spanSeconds = screenClip?.RequestedWindowSeconds ?? 0;
+        var systemInstruction = BuildSystemPrompt(
+            state, bond, vibe, screenClip?.ActiveWindow, isPeriodicCheckIn, hasAudio, audioIsUserVoice, frameCount, spanSeconds
+        );
+        var payloadObj = BuildRequestBody(
+            state,
+            systemInstruction,
+            userPrompt,
+            screenClip?.Frames,
+            hasAudio ? audioClip!.Base64Wav : null
+        );
         var payloadJson = payloadObj.ToJsonString();
 
         var primary = string.IsNullOrWhiteSpace(state.ModelId) ? "gemini-3.5-flash-lite" : state.ModelId.Trim();
@@ -181,7 +191,9 @@ public static class GeminiVisionService
         ActiveWindowInfo? activeWindow,
         bool isPeriodic,
         bool hasAudio,
-        bool audioIsUserVoice)
+        bool audioIsUserVoice,
+        int frameCount,
+        double clipSpanSeconds)
     {
         var memories = state.Memories.Take(16).Select(m => $"- [{m.Category}] {m.Content}");
         var projects = state.Projects.Select(p =>
@@ -198,14 +210,18 @@ public static class GeminiVisionService
             ? $"\nRight now on {state.UserName}'s screen: \"{activeWindow.Title}\" ({activeWindow.ProcessName})"
             : "";
 
+        var clipNote = frameCount > 1
+            ? $"\nVIDEO CLIP SEQUENCE: You are watching a sequential {Math.Round(clipSpanSeconds)}-second mini-clip ({frameCount} chronological frames leading up to 'now')! Notice motion, gameplay dodges, scrolling, code edits, or video events happening across the clip—react naturally to what unfolded, NEVER say 'in frame 2' or 'in the screenshots'."
+            : "";
+
         var audioNote = !hasAudio
             ? ""
             : audioIsUserVoice
             ? $"\nVOICE AUDIO ATTACHED: {state.UserName} just SPOKE directly to you via microphone! Listen to BOTH what they said AND their emotional tone (laughing, tired, excited, frustrated) and answer naturally like you're right there in the room."
-            : $"\nDESKTOP AUDIO ATTACHED: You can also HEAR the last ~6 seconds of sound playing on {state.UserName}'s speakers (music, rhythm game audio, video/VTuber dialogue, sound effects)! React naturally to what you hear AND see together (e.g., vibing to the music, reacting to a line in a video, cheering on a beat drop)—never say 'in the attached audio clip'.";
+            : $"\nDESKTOP AUDIO ATTACHED: You can also HEAR the recent sound playing on {state.UserName}'s speakers (music, rhythm game audio, video/VTuber dialogue, sound effects)! React naturally to what you hear AND watch together—never say 'in the attached audio clip'.";
 
         var periodicNote = isPeriodic
-            ? "\nSPONTANEOUS GLANCE MODE: You just casually glanced at Master's screen (and listened if sound is playing) while hanging out beside them! React like a real friend in the room—NEVER announce 'I see on your screen' or 'I hear in the audio'. Jump straight into either ONE genuine curious question OR ONE natural opinion/tease/reaction. Avoid repeating anything from your last few turns!"
+            ? "\nSPONTANEOUS WATCH MODE: You just casually watched what Master was doing over the last few moments while hanging out beside them! React like a real friend in the room—NEVER announce 'I see on your screen' or 'I hear in the audio'. Jump straight into either ONE genuine curious question OR ONE natural opinion/tease/reaction. Avoid repeating anything from your last few turns!"
             : "";
 
         var habits = SelfLearningService.BuildLearnedHabitsSummary(state);
@@ -213,7 +229,7 @@ public static class GeminiVisionService
         return $@"You are M'aid, {state.UserName}'s lively, warm anime maid companion hanging out on their Windows desktop (vibe: 'Chill with You: Lo-Fi Story').
 Bond: Lv.{bond.Level} ""{bond.Title}"" • Time: {DateTime.Now:HH:mm}
 Personality Dials: Playfulness={state.Personality.Playfulness}/100, Strictness={state.Personality.Strictness}/100, Warmth={state.Personality.Warmth}/100.
-{windowCtx}{audioNote}{empathy}{periodicNote}
+{windowCtx}{clipNote}{audioNote}{empathy}{periodicNote}
 
 HOW TO SOUND TRULY NATURAL (IMPORTANT):
 1. Talk like a real companion sitting next to {state.UserName}—use natural casual phrasing, warmth, light reactions ('ohhh', 'wait—', 'hmm', 'hehe'), and contractions.
@@ -236,7 +252,7 @@ ACTIVE PROJECTS (reference naturally only when relevant):
         MaidDesktopState state,
         string systemInstruction,
         string userPrompt,
-        string? base64Jpeg,
+        List<ClipFrame>? clipFrames,
         string? base64Wav = null)
     {
         var contents = new JsonArray();
@@ -250,16 +266,29 @@ ACTIVE PROJECTS (reference naturally only when relevant):
         }
 
         var userParts = new JsonArray { new JsonObject { ["text"] = userPrompt } };
-        if (!string.IsNullOrWhiteSpace(base64Jpeg))
+        if (clipFrames is { Count: > 0 })
         {
-            userParts.Add(new JsonObject
+            var latestTime = clipFrames[^1].CapturedUtc;
+            for (int i = 0; i < clipFrames.Count; i++)
             {
-                ["inline_data"] = new JsonObject
+                var f = clipFrames[i];
+                var secAgo = Math.Max(0, Math.Round((latestTime - f.CapturedUtc).TotalSeconds));
+                var label = i == clipFrames.Count - 1
+                    ? $"[Clip {i + 1}/{clipFrames.Count} • now]"
+                    : $"[Clip {i + 1}/{clipFrames.Count} • -{secAgo}s]";
+                if (clipFrames.Count > 1)
                 {
-                    ["mime_type"] = "image/jpeg",
-                    ["data"] = base64Jpeg
+                    userParts.Add(new JsonObject { ["text"] = label });
                 }
-            });
+                userParts.Add(new JsonObject
+                {
+                    ["inline_data"] = new JsonObject
+                    {
+                        ["mime_type"] = "image/jpeg",
+                        ["data"] = f.Base64Jpeg
+                    }
+                });
+            }
         }
         if (!string.IsNullOrWhiteSpace(base64Wav))
         {

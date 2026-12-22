@@ -21,7 +21,7 @@ public sealed record AudioClipResult(
 public sealed class AudioCaptureService : IDisposable
 {
     private const int TargetSampleRate = 16000;
-    private const int RingSeconds = 6;
+    private const int RingSeconds = 10;
     private const int RingCapacitySamples = TargetSampleRate * RingSeconds;
     private const double SilenceRmsThreshold = 0.0065;
 
@@ -83,25 +83,29 @@ public sealed class AudioCaptureService : IDisposable
     }
 
     /// <summary>
-    /// Instantly snapshots the last ~6 seconds of desktop audio from the rolling ring buffer.
+    /// Instantly snapshots up to maxSeconds (default 8s, max 10s) of recent desktop audio from the rolling ring buffer.
     /// Returns HasAudio=false if silent or during a private call.
     /// </summary>
-    public AudioClipResult SnapshotRecentDesktopAudio(bool enforcePrivacyShield, ActiveWindowInfo activeWindow)
+    public AudioClipResult SnapshotRecentDesktopAudio(
+        bool enforcePrivacyShield,
+        ActiveWindowInfo activeWindow,
+        int maxSeconds = 8)
     {
         if (enforcePrivacyShield && IsPrivateCallWindow(activeWindow))
         {
             return new AudioClipResult(false, null, 0, 0, "Privacy Shield muted desktop audio during a call.");
         }
 
-        if ((DateTime.UtcNow - _lastNonSilentUtc).TotalSeconds > 8.5)
+        if ((DateTime.UtcNow - _lastNonSilentUtc).TotalSeconds > Math.Max(8.5, maxSeconds + 2))
         {
             return new AudioClipResult(false, null, 0, 0, "Desktop audio is silent.");
         }
 
+        int wantedSamples = Math.Clamp(maxSeconds, 3, RingSeconds) * TargetSampleRate;
         short[] pcm;
         lock (_ringLock)
         {
-            int count = _ringFilledSamples;
+            int count = Math.Min(_ringFilledSamples, wantedSamples);
             if (count < TargetSampleRate) // Less than 1 second captured
             {
                 return new AudioClipResult(false, null, 0, 0, "Not enough audio buffered yet.");
