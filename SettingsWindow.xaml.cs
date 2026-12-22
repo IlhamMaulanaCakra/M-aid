@@ -30,6 +30,7 @@ public partial class SettingsWindow : Window
 
         AutoHideCheck.IsChecked = _state.AutoHideOnDeactivate;
         WatcherCheck.IsChecked = _state.ActiveWindowWatcherEnabled;
+        DesktopAudioCheck.IsChecked = _state.DesktopAudioEnabled;
         PrivacyCheck.IsChecked = _state.PrivacyShieldEnabled;
         PeriodicCheck.IsChecked = _state.PeriodicVisionEnabled;
         PeriodicSecondsCombo.Text = _state.PeriodicVisionSeconds.ToString();
@@ -237,6 +238,7 @@ public partial class SettingsWindow : Window
         _state.ModelId = string.IsNullOrWhiteSpace(ModelCombo.Text) ? "gemini-3.5-flash-lite" : ModelCombo.Text.Trim();
         _state.AutoHideOnDeactivate = AutoHideCheck.IsChecked == true;
         _state.ActiveWindowWatcherEnabled = WatcherCheck.IsChecked == true;
+        _state.DesktopAudioEnabled = DesktopAudioCheck.IsChecked == true;
         _state.PrivacyShieldEnabled = PrivacyCheck.IsChecked == true;
         _state.PeriodicVisionEnabled = PeriodicCheck.IsChecked == true;
         if (int.TryParse(PeriodicSecondsCombo.Text, out var secs))

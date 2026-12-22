@@ -52,7 +52,9 @@ public partial class MainWindow : Window
     // Peek toast auto-hide timer when sidebar is tucked away
     private readonly DispatcherTimer _peekHideTimer;
 
-    // System tray icon
+    // System tray icon & native WASAPI audio engine
+    private readonly AudioCaptureService _audioService = new();
+    private readonly DispatcherTimer _micMaxTimer;
     private WinForms.NotifyIcon? _trayIcon;
     private HwndSource? _hwndSource;
 
@@ -73,6 +75,16 @@ public partial class MainWindow : Window
         _peekHideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(9) };
         _peekHideTimer.Tick += (_, _) => HidePeekToast(ignoredByUser: true);
 
+        _micMaxTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        _micMaxTimer.Tick += (_, _) =>
+        {
+            _micMaxTimer.Stop();
+            if (_audioService.IsRecordingMic)
+            {
+                _ = FinishMicAndSendAsync();
+            }
+        };
+
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
         Deactivated += MainWindow_Deactivated;
@@ -81,7 +93,7 @@ public partial class MainWindow : Window
     private void MainWindow_Deactivated(object? sender, EventArgs e)
     {
         // True Game Booster Auto-Hide: clicking back into your game/editor/browser tucks M'aid neatly to the edge
-        if (!_state.AutoHideOnDeactivate || !_isExpanded || _settingsOpen || _ghostMode) return;
+        if (!_state.AutoHideOnDeactivate || !_isExpanded || _settingsOpen || _ghostMode || _audioService.IsRecordingMic) return;
         if ((DateTime.UtcNow - _lastExpandedUtc).TotalMilliseconds < 450) return;
 
         SetExpanded(false, animate: false);
@@ -128,11 +140,13 @@ public partial class MainWindow : Window
         SetExpanded(true, animate: true);
         _windowWatcherTimer.Start();
         ConfigurePeriodicVisionTimer();
+        ConfigureDesktopAudioLoopback();
     }
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         StateRepository.Save(_state);
+        _audioService.Dispose();
 
         if (_hwndSource is not null)
         {
@@ -162,6 +176,13 @@ public partial class MainWindow : Window
             {
                 handled = true;
                 ToggleGhostMode();
+            }
+            else if (id == Win32Interop.HOTKEY_VOICE_MIC)
+            {
+                handled = true;
+                if (_ghostMode) ToggleGhostMode();
+                if (!_isExpanded) SetExpanded(true, animate: true);
+                ToggleVoiceMic();
             }
         }
         return IntPtr.Zero;
@@ -360,11 +381,17 @@ public partial class MainWindow : Window
             if (_ghostMode) ToggleGhostMode();
             SetExpanded(!_isExpanded, animate: true);
         }));
-        menu.Items.Add("👁 Look at Screen (Alt+M)", null, (_, _) => Dispatcher.Invoke(() =>
+        menu.Items.Add("👁 Look & Hear (Alt+M)", null, (_, _) => Dispatcher.Invoke(() =>
         {
             if (_ghostMode) ToggleGhostMode();
             if (!_isExpanded) SetExpanded(true, animate: true);
             _ = LookAtScreenAsync("Peek at my screen right now and comment naturally on what I'm doing!");
+        }));
+        menu.Items.Add("🎙 Talk to M'aid (Alt+V)", null, (_, _) => Dispatcher.Invoke(() =>
+        {
+            if (_ghostMode) ToggleGhostMode();
+            if (!_isExpanded) SetExpanded(true, animate: true);
+            ToggleVoiceMic();
         }));
         menu.Items.Add("👻 Toggle Ghost Mode (Alt+G)", null, (_, _) => Dispatcher.Invoke(ToggleGhostMode));
         menu.Items.Add("⇆ Switch Left / Right Edge", null, (_, _) => Dispatcher.Invoke(FlipDockSide));
@@ -389,6 +416,22 @@ public partial class MainWindow : Window
         LiveWatchToggleBtn.Content = _state.PeriodicVisionEnabled
             ? $"🟢 {_state.PeriodicVisionSeconds}s"
             : "⚪ Off";
+        DesktopAudioToggleBtn.Content = _state.DesktopAudioEnabled ? "🎧" : "🔇";
+        DesktopAudioToggleBtn.ToolTip = _state.DesktopAudioEnabled
+            ? "Desktop Audio Hearing ON (hears music, games & videos on glances)"
+            : "Desktop Audio Hearing OFF (click to let M'aid hear desktop audio)";
+    }
+
+    private void ConfigureDesktopAudioLoopback()
+    {
+        if (_state.DesktopAudioEnabled)
+        {
+            _audioService.StartDesktopLoopback();
+        }
+        else
+        {
+            _audioService.StopDesktopLoopback();
+        }
     }
 
     private void ConfigurePeriodicVisionTimer()
@@ -552,7 +595,14 @@ public partial class MainWindow : Window
                 return;
             }
 
+            // Snapshot last ~6s of desktop audio (instant from ring buffer; skipped if silent or on a call)
+            AudioClipResult? desktopAudio = _state.DesktopAudioEnabled
+                ? _audioService.SnapshotRecentDesktopAudio(_state.PrivacyShieldEnabled, capture.ActiveWindow)
+                : null;
+            bool heardAudio = desktopAudio?.HasAudio == true;
+
             // Smart Visual Diff + Self-Learned Engagement check for periodic glances
+            // If real desktop audio (music/game/video) is playing, still allow commenting even if pixels barely moved!
             if (isPeriodic && capture.FrameFingerprint is not null)
             {
                 if (!SelfLearningService.ShouldSpeakForApp(_state, capture.ActiveWindow.ProcessName))
@@ -564,7 +614,7 @@ public partial class MainWindow : Window
                 var diffPct = ScreenCaptureService.ComputeFrameDiffPercent(_lastPeriodicFingerprint, capture.FrameFingerprint);
                 var sameTitle = string.Equals(_lastPeriodicWindowTitle, capture.ActiveWindow.Title, StringComparison.OrdinalIgnoreCase);
 
-                if (diffPct < 2.2 && sameTitle && _consecutiveSkips < 3)
+                if (diffPct < 2.2 && sameTitle && !heardAudio && _consecutiveSkips < 3)
                 {
                     _consecutiveSkips++;
                     ConfigurePeriodicVisionTimer();
@@ -576,7 +626,14 @@ public partial class MainWindow : Window
                 _lastPeriodicWindowTitle = capture.ActiveWindow.Title;
             }
 
-            var result = await GeminiVisionService.SendAsync(_state, prompt, capture, isPeriodic);
+            var result = await GeminiVisionService.SendAsync(
+                _state,
+                prompt,
+                capture,
+                isPeriodic,
+                audioClip: desktopAudio,
+                audioIsUserVoice: false
+            );
             if (isPeriodic && !result.Success)
             {
                 _periodicBackoffMultiplier = Math.Min(4, _periodicBackoffMultiplier + 1);
@@ -850,10 +907,106 @@ public partial class MainWindow : Window
             StateRepository.Save(_state);
             ApplyStateToUi();
             ConfigurePeriodicVisionTimer();
+            ConfigureDesktopAudioLoopback();
         }
         finally
         {
             _settingsOpen = false;
+        }
+    }
+
+    private void ToggleDesktopAudio_Click(object sender, RoutedEventArgs e)
+    {
+        _state.DesktopAudioEnabled = !_state.DesktopAudioEnabled;
+        StateRepository.Save(_state);
+        ApplyStateToUi();
+        ConfigureDesktopAudioLoopback();
+
+        AppendChatBubble(
+            "assistant",
+            _state.DesktopAudioEnabled
+                ? $"Ears on, {_state.UserName}! Now I can hear your music, games, and videos whenever I glance over~"
+                : $"Muted my desktop hearing, {_state.UserName}. Click 🔇 anytime if you want me listening to your tracks again!",
+            _state.DesktopAudioEnabled ? MaidMood.Happy : MaidMood.Idle
+        );
+    }
+
+    private void ToggleVoiceMic_Click(object sender, RoutedEventArgs e) => ToggleVoiceMic();
+
+    private void ToggleVoiceMic()
+    {
+        if (_busy) return;
+
+        if (!_audioService.IsRecordingMic)
+        {
+            if (_audioService.StartMicRecording())
+            {
+                VoiceMicBtn.Content = "⏹";
+                VoiceMicBtn.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(225, 29, 72));
+                MoodStatusText.Text = "● Listening...";
+                SetMood(MaidMood.Idle);
+                _micMaxTimer.Stop();
+                _micMaxTimer.Start();
+            }
+            else
+            {
+                AppendChatBubble("assistant", "Hmm, I couldn't open your microphone—check your Windows default mic device!", MaidMood.Thinking);
+            }
+        }
+        else
+        {
+            _micMaxTimer.Stop();
+            _ = FinishMicAndSendAsync();
+        }
+    }
+
+    private async Task FinishMicAndSendAsync()
+    {
+        VoiceMicBtn.Content = "🎙";
+        VoiceMicBtn.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
+
+        var clip = await Task.Run(() => _audioService.StopMicRecording());
+        if (!clip.HasAudio)
+        {
+            AppendChatBubble("assistant", clip.SkipReason ?? "Didn't catch that, Master—try speaking a bit closer!", MaidMood.Thinking);
+            return;
+        }
+
+        _busy = true;
+        SendChatBtn.IsEnabled = false;
+        try
+        {
+            AppendChatBubble("user", $"🎙 [Voice message • {clip.DurationSeconds:0.0}s]", null);
+            SetMood(MaidMood.Thinking);
+
+            ScreenCaptureResult? capture = null;
+            if (AttachScreenCheck.IsChecked == true)
+            {
+                capture = await Task.Run(() => ScreenCaptureService.CapturePrimaryScreen(_state.PrivacyShieldEnabled));
+                if (!capture.Allowed) capture = null;
+            }
+
+            var result = await GeminiVisionService.SendAsync(
+                _state,
+                "Listen carefully to Master's voice message and reply naturally in character!",
+                capture,
+                isPeriodicCheckIn: false,
+                audioClip: clip,
+                audioIsUserVoice: true
+            );
+
+            ApplyGeminiResult(
+                "[Voice message]",
+                result,
+                recordUserTurn: true,
+                badgePrefix: null,
+                sourceProcess: capture?.ActiveWindow.ProcessName
+            );
+        }
+        finally
+        {
+            _busy = false;
+            SendChatBtn.IsEnabled = true;
         }
     }
 

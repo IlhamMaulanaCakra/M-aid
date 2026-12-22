@@ -79,11 +79,12 @@ public sealed class MaidDesktopState
     public string ApiKey { get; set; } = string.Empty;
     public string ModelId { get; set; } = "gemini-3.5-flash-lite";
 
-    // Screen awareness & sidebar controls
+    // Screen & audio awareness controls
     public bool AutoHideOnDeactivate { get; set; } = true;
     public bool ActiveWindowWatcherEnabled { get; set; } = true;
     public bool PeriodicVisionEnabled { get; set; } = true;
     public int PeriodicVisionSeconds { get; set; } = 30;
+    public bool DesktopAudioEnabled { get; set; } = true;
     public bool PrivacyShieldEnabled { get; set; } = true;
 
     // Companion emotional, bond & autonomous self-learning state

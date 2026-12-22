@@ -14,6 +14,7 @@ public static class Win32Interop
 
     public const int HOTKEY_LOOK_SCREEN = 9001; // Alt + M
     public const int HOTKEY_GHOST_MODE = 9002;  // Alt + G
+    public const int HOTKEY_VOICE_MIC = 9003;   // Alt + V
 
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_TRANSPARENT = 0x00000020;
@@ -95,15 +96,18 @@ public static class Win32Interop
 
     public static void RegisterGlobalHotKeys(IntPtr hwnd)
     {
-        // Alt + M (0x4D) => Look at screen / open bubble
+        // Alt + M (0x4D) => Look at screen + hear desktop audio
         _ = RegisterHotKey(hwnd, HOTKEY_LOOK_SCREEN, MOD_ALT | MOD_NOREPEAT, 0x4D);
         // Alt + G (0x47) => Toggle Gaming Ghost Click-Through Mode
         _ = RegisterHotKey(hwnd, HOTKEY_GHOST_MODE, MOD_ALT | MOD_NOREPEAT, 0x47);
+        // Alt + V (0x56) => Toggle Voice Mic recording (Talk to M'aid)
+        _ = RegisterHotKey(hwnd, HOTKEY_VOICE_MIC, MOD_ALT | MOD_NOREPEAT, 0x56);
     }
 
     public static void UnregisterGlobalHotKeys(IntPtr hwnd)
     {
         _ = UnregisterHotKey(hwnd, HOTKEY_LOOK_SCREEN);
         _ = UnregisterHotKey(hwnd, HOTKEY_GHOST_MODE);
+        _ = UnregisterHotKey(hwnd, HOTKEY_VOICE_MIC);
     }
 }

@@ -164,6 +164,13 @@
                             </StackPanel>
 
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                                <Button x:Name="DesktopAudioToggleBtn"
+                                        Content="🎧"
+                                        ToolTip="Toggle Desktop Audio Hearing (music, games &amp; videos on glances)"
+                                        Style="{StaticResource PillButtonStyle}"
+                                        Padding="6,2"
+                                        Margin="0,0,4,0"
+                                        Click="ToggleDesktopAudio_Click" />
                                 <Button x:Name="LiveWatchToggleBtn"
                                         Content="🟢 30s"
                                         ToolTip="Toggle Active 30s Screen Commentary On/Off"
@@ -306,8 +313,16 @@
                                             Content="Send"
                                             Style="{StaticResource AccentButtonStyle}"
                                             Padding="11,4"
-                                            Margin="6,0,0,0"
+                                            Margin="4,0,0,0"
                                             Click="SendChat_Click" />
+                                    <Button x:Name="VoiceMicBtn"
+                                            DockPanel.Dock="Right"
+                                            Content="🎙"
+                                            ToolTip="Click or press Alt+V to talk to M'aid (click again to send)"
+                                            Style="{StaticResource PillButtonStyle}"
+                                            Padding="8,4"
+                                            Margin="6,0,0,0"
+                                            Click="ToggleVoiceMic_Click" />
                                     <TextBox x:Name="ChatInputBox"
                                              Background="Transparent"
                                              BorderThickness="0"

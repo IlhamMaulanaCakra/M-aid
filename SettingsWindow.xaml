@@ -54,8 +54,12 @@
                                   Content="Zero-Token Active-Window Watcher &amp; Ambient Habit Self-Learning"
                                   Foreground="#E2E8F0"
                                   Margin="0,4" />
+                        <CheckBox x:Name="DesktopAudioCheck"
+                                  Content="🎧 Desktop Audio Hearing (WASAPI Loopback — hears music, games &amp; streams)"
+                                  Foreground="#E2E8F0"
+                                  Margin="0,4" />
                         <CheckBox x:Name="PrivacyCheck"
-                                  Content="🛡️ Privacy Shield (auto-pause screen capture on Incognito, Passwords, .env, Banking)"
+                                  Content="🛡️ Privacy Shield (blocks capture on Incognito, Passwords, .env, &amp; Voice Calls)"
                                   Foreground="#E2E8F0"
                                   Margin="0,4" />
 
@@ -82,7 +86,8 @@
                         <Border Background="#1E293B" BorderBrush="#33FBBF24" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,14,0,0">
                             <StackPanel>
                                 <TextBlock Text="Global Desktop Hotkeys" FontWeight="Bold" Foreground="#FCD34D" FontSize="12" />
-                                <TextBlock Text="• Alt + M  →  M'aid glances at your screen with Gemini Vision" Foreground="#CBD5E1" FontSize="11.5" Margin="0,4,0,0" />
+                                <TextBlock Text="• Alt + M  →  M'aid glances at your screen &amp; listens to desktop audio" Foreground="#CBD5E1" FontSize="11.5" Margin="0,4,0,0" />
+                                <TextBlock Text="• Alt + V  →  Toggle Microphone to talk directly to M'aid" Foreground="#CBD5E1" FontSize="11.5" Margin="0,2,0,0" />
                                 <TextBlock Text="• Alt + G  →  Toggle Click-Through Gaming Ghost Mode" Foreground="#CBD5E1" FontSize="11.5" Margin="0,2,0,0" />
                                 <TextBlock Text="• Drag M'aid  →  Move her anywhere • Right-Click / System Tray for menu" Foreground="#CBD5E1" FontSize="11.5" Margin="0,2,0,0" />
                             </StackPanel>
