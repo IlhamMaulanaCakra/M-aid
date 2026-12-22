@@ -4,6 +4,10 @@ An ultra-lightweight (**~50 MB RAM**), standalone **native Windows desktop compa
 
 Inspired by *Chill with You: Lo-Fi Story* and *Game Booster* sidebars, **M'aid** tucks neatly into a `30px` glowing edge handle on your monitor, watches synchronized rolling mini-clips of your screen, hears your desktop audio via native Win32 COM WASAPI Loopback, listens to your voice via `Alt + V`, and continuously self-learns your habits and preferences offline.
 
+<p align="center">
+  <img src="docs/maid-sidebar-preview.png" alt="M'aid Desktop Sidebar Preview" width="360" />
+</p>
+
 ---
 
 ## Architecture Overview
