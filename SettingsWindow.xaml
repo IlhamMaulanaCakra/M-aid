@@ -1,0 +1,175 @@
+<Window x:Class="MaidDesktop.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="M'aid — Mind, Vision &amp; Projects"
+        Width="540"
+        Height="580"
+        WindowStartupLocation="CenterScreen"
+        Background="#0F1326"
+        Foreground="#F1F5F9"
+        ResizeMode="CanResize">
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TabControl Background="#151B34" BorderBrush="#26FFFFFF" Foreground="#F1F5F9">
+            <!-- TAB 1: API & SCREEN VISION -->
+            <TabItem Header="👁 API &amp; Vision">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Google AI Studio Connection" FontWeight="Bold" FontSize="14" Foreground="#FCD34D" Margin="0,0,0,8" />
+
+                        <TextBlock Text="How should M'aid address you?" FontSize="12" Foreground="#CBD5E1" Margin="0,4,0,3" />
+                        <TextBox x:Name="UserNameBox" Background="#0B0F20" Foreground="#F8FAFC" BorderBrush="#33FFFFFF" Padding="8,6" />
+
+                        <TextBlock Text="Google AI Studio API Key (stored locally in %LocalAppData%\MaidDesktop\state.json)" FontSize="12" Foreground="#CBD5E1" Margin="0,10,0,3" />
+                        <PasswordBox x:Name="ApiKeyBox" Background="#0B0F20" Foreground="#F8FAFC" BorderBrush="#33FFFFFF" Padding="8,6" />
+
+                        <DockPanel Margin="0,10,0,3">
+                            <TextBlock Text="Gemini Model ID (supports Vision + Tools)" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                            <Button x:Name="FetchModelsBtn"
+                                    DockPanel.Dock="Right"
+                                    HorizontalAlignment="Right"
+                                    Content="Fetch Live Models"
+                                    Style="{StaticResource PillButtonStyle}"
+                                    Click="FetchModels_Click" />
+                        </DockPanel>
+                        <ComboBox x:Name="ModelCombo"
+                                  IsEditable="True"
+                                  Background="#0B0F20"
+                                  Foreground="#0F172A"
+                                  Padding="6,5" />
+
+                        <Separator Margin="0,16,0,12" Background="#22FFFFFF" />
+                        <TextBlock Text="Screen Reading &amp; Companion Controls" FontWeight="Bold" FontSize="14" Foreground="#38BDF8" Margin="0,0,0,8" />
+
+                        <CheckBox x:Name="AutoHideCheck"
+                                  Content="Game Booster Auto-Hide (tuck back to edge when clicking outside)"
+                                  Foreground="#E2E8F0"
+                                  Margin="0,4" />
+                        <CheckBox x:Name="WatcherCheck"
+                                  Content="Zero-Token Active-Window Watcher &amp; Ambient Habit Self-Learning"
+                                  Foreground="#E2E8F0"
+                                  Margin="0,4" />
+                        <CheckBox x:Name="PrivacyCheck"
+                                  Content="🛡️ Privacy Shield (auto-pause screen capture on Incognito, Passwords, .env, Banking)"
+                                  Foreground="#E2E8F0"
+                                  Margin="0,4" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,4" VerticalAlignment="Center">
+                            <CheckBox x:Name="PeriodicCheck"
+                                      Content="Active Screen Watch (questions &amp; opinions) every"
+                                      Foreground="#E2E8F0"
+                                      VerticalAlignment="Center" />
+                            <ComboBox x:Name="PeriodicSecondsCombo" Width="76" Margin="8,0,6,0" Foreground="#0F172A">
+                                <ComboBoxItem Content="15" />
+                                <ComboBoxItem Content="20" />
+                                <ComboBoxItem Content="30" />
+                                <ComboBoxItem Content="60" />
+                                <ComboBoxItem Content="120" />
+                                <ComboBoxItem Content="300" />
+                            </ComboBox>
+                            <TextBlock Text="seconds" Foreground="#CBD5E1" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="Tip: Skips frozen/unchanged screens automatically to save API quota."
+                                   Foreground="#64748B"
+                                   FontSize="10.5"
+                                   Margin="20,0,0,2" />
+
+                        <Border Background="#1E293B" BorderBrush="#33FBBF24" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Global Desktop Hotkeys" FontWeight="Bold" Foreground="#FCD34D" FontSize="12" />
+                                <TextBlock Text="• Alt + M  →  M'aid glances at your screen with Gemini Vision" Foreground="#CBD5E1" FontSize="11.5" Margin="0,4,0,0" />
+                                <TextBlock Text="• Alt + G  →  Toggle Click-Through Gaming Ghost Mode" Foreground="#CBD5E1" FontSize="11.5" Margin="0,2,0,0" />
+                                <TextBlock Text="• Drag M'aid  →  Move her anywhere • Right-Click / System Tray for menu" Foreground="#CBD5E1" FontSize="11.5" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- TAB 2: MIND, BOND & PERSONALITY -->
+            <TabItem Header="🧠 Mind &amp; Memory">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <Border Background="#26F472B6" BorderBrush="#66F472B6" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock x:Name="BondHeaderText" Text="Bond Lv.1 — Newly Awakened (10 XP)" FontWeight="Bold" Foreground="#FBCFE8" />
+                                <ProgressBar x:Name="BondProgressBar" Height="8" Margin="0,6,0,0" Minimum="0" Maximum="100" Foreground="#F472B6" Background="#0F172A" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Personality Tuning Dials" FontWeight="Bold" FontSize="13.5" Foreground="#FCD34D" Margin="0,0,0,6" />
+
+                        <DockPanel Margin="0,4,0,0">
+                            <TextBlock Text="Playfulness &amp; Teasing" Foreground="#E2E8F0" FontSize="12" />
+                            <TextBlock x:Name="PlayfulVal" DockPanel.Dock="Right" HorizontalAlignment="Right" Foreground="#FCD34D" FontFamily="Consolas" />
+                        </DockPanel>
+                        <Slider x:Name="PlayfulSlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="Slider_ValueChanged" />
+
+                        <DockPanel Margin="0,6,0,0">
+                            <TextBlock Text="Strictness (auto-softens when tired)" Foreground="#E2E8F0" FontSize="12" />
+                            <TextBlock x:Name="StrictVal" DockPanel.Dock="Right" HorizontalAlignment="Right" Foreground="#FB7185" FontFamily="Consolas" />
+                        </DockPanel>
+                        <Slider x:Name="StrictSlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="Slider_ValueChanged" />
+
+                        <DockPanel Margin="0,6,0,0">
+                            <TextBlock Text="Warmth &amp; Comfort" Foreground="#E2E8F0" FontSize="12" />
+                            <TextBlock x:Name="WarmthVal" DockPanel.Dock="Right" HorizontalAlignment="Right" Foreground="#F472B6" FontFamily="Consolas" />
+                        </DockPanel>
+                        <Slider x:Name="WarmthSlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="Slider_ValueChanged" />
+
+                        <Separator Margin="0,12,0,10" Background="#22FFFFFF" />
+                        <TextBlock Text="Memory Journal (Teach M'aid)" FontWeight="Bold" FontSize="13.5" Foreground="#34D399" Margin="0,0,0,6" />
+
+                        <DockPanel Margin="0,0,0,8">
+                            <ComboBox x:Name="MemoryCategoryCombo" DockPanel.Dock="Left" Width="125" Margin="0,0,6,0" Foreground="#0F172A">
+                                <ComboBoxItem Content="about_me" IsSelected="True" />
+                                <ComboBoxItem Content="personality_rule" />
+                                <ComboBoxItem Content="inside_joke" />
+                                <ComboBoxItem Content="reflection" />
+                            </ComboBox>
+                            <Button DockPanel.Dock="Right" Content="Teach" Style="{StaticResource AccentButtonStyle}" Margin="6,0,0,0" Click="AddMemory_Click" />
+                            <TextBox x:Name="NewMemoryBox" Background="#0B0F20" Foreground="#F8FAFC" BorderBrush="#33FFFFFF" Padding="6,4" />
+                        </DockPanel>
+
+                        <ListBox x:Name="MemoriesList" Background="#0B0F20" Foreground="#E2E8F0" BorderBrush="#26FFFFFF" Height="155" />
+                        <Button Content="Delete Selected Memory" Style="{StaticResource PillButtonStyle}" HorizontalAlignment="Right" Margin="0,6,0,0" Click="DeleteMemory_Click" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- TAB 3: 3 FLAGSHIP PROJECTS & IDEA VAULT -->
+            <TabItem Header="📁 Projects &amp; Vault">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="3 Flagship Projects" FontWeight="Bold" FontSize="13.5" Foreground="#38BDF8" Margin="0,0,0,6" />
+                        <StackPanel x:Name="ProjectsPanel" />
+
+                        <Separator Margin="0,14,0,10" Background="#22FFFFFF" />
+                        <TextBlock Text="Idea Parking Lot (Anti-Scope-Creep Vault)" FontWeight="Bold" FontSize="13.5" Foreground="#FCD34D" Margin="0,0,0,6" />
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Park" Style="{StaticResource AccentButtonStyle}" Margin="6,0,0,0" Click="AddIdea_Click" />
+                            <TextBox x:Name="NewIdeaBox" Background="#0B0F20" Foreground="#F8FAFC" BorderBrush="#33FFFFFF" Padding="6,4" />
+                        </DockPanel>
+                        <ListBox x:Name="IdeasList" Background="#0B0F20" Foreground="#E2E8F0" BorderBrush="#26FFFFFF" Height="130" />
+                        <Button Content="Remove Selected Idea" Style="{StaticResource PillButtonStyle}" HorizontalAlignment="Right" Margin="0,6,0,0" Click="DeleteIdea_Click" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <DockPanel Grid.Row="1" Margin="0,10,0,0">
+            <TextBlock x:Name="StatusFooter" Text="Offline-first storage ready." Foreground="#94A3B8" FontSize="11" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right"
+                    HorizontalAlignment="Right"
+                    Content="Save &amp; Close"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Padding="16,6"
+                    Click="SaveClose_Click" />
+        </DockPanel>
+    </Grid>
+</Window>

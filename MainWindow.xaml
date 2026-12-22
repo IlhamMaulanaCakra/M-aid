@@ -1,0 +1,342 @@
+<Window x:Class="MaidDesktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="M'aid Desktop Sidebar"
+        Width="380"
+        Height="640"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        UseLayoutRounding="True">
+
+    <Grid x:Name="RootGrid">
+        <!-- COLLAPSED GAME-BOOSTER EDGE HANDLE + OPTIONAL PEEK TOAST -->
+        <Grid x:Name="CollapsedView" Visibility="Collapsed" VerticalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Compact Peek Toast (appears briefly beside handle when collapsed) -->
+            <Border x:Name="PeekToastBorder"
+                    Grid.Column="0"
+                    Visibility="Collapsed"
+                    Background="#F00F1428"
+                    BorderBrush="#99FBBF24"
+                    BorderThickness="1.2"
+                    CornerRadius="14"
+                    Padding="11,8"
+                    Margin="6,4,8,4"
+                    VerticalAlignment="Center"
+                    Cursor="Hand"
+                    MouseLeftButtonUp="PeekToast_Click">
+                <Border.Effect>
+                    <DropShadowEffect Color="#000000" BlurRadius="14" ShadowDepth="3" Opacity="0.6" />
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock Text="M'aid" Foreground="#FCD34D" FontWeight="Bold" FontSize="11" />
+                    <TextBlock x:Name="PeekToastText"
+                               Foreground="#F1F5F9"
+                               FontSize="11.5"
+                               TextWrapping="Wrap"
+                               MaxHeight="68"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+
+            <!-- Slim Edge Toggle Handle (Game Booster style) -->
+            <Border x:Name="EdgeHandleBorder"
+                    Grid.Column="1"
+                    Width="30"
+                    Height="132"
+                    Background="#EB10162D"
+                    BorderBrush="#99FBBF24"
+                    BorderThickness="1.4,1.4,0,1.4"
+                    CornerRadius="14,0,0,14"
+                    Cursor="Hand"
+                    VerticalAlignment="Center"
+                    ToolTip="Click to open M'aid Sidebar (Alt+M Look • Alt+G Ghost)"
+                    MouseLeftButtonUp="EdgeHandle_Click"
+                    MouseRightButtonUp="Sidebar_MouseRightButtonUp">
+                <Border.Effect>
+                    <DropShadowEffect Color="#000000" BlurRadius="12" ShadowDepth="2" Opacity="0.55" />
+                </Border.Effect>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <!-- Unread / Active Dot -->
+                    <Ellipse x:Name="HandleStatusDot"
+                             Width="7"
+                             Height="7"
+                             Fill="#34D399"
+                             Margin="0,0,0,6" />
+                    <Image x:Name="HandleAvatarImage"
+                           Width="22"
+                           Height="22"
+                           Stretch="UniformToFill"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Margin="0,0,0,6">
+                        <Image.Clip>
+                            <EllipseGeometry Center="11,11" RadiusX="11" RadiusY="11" />
+                        </Image.Clip>
+                    </Image>
+                    <TextBlock x:Name="HandleChevronText"
+                               Text="◀"
+                               Foreground="#FCD34D"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               HorizontalAlignment="Center" />
+                    <TextBlock x:Name="HandleTimerMini"
+                               Visibility="Collapsed"
+                               Text="25m"
+                               Foreground="#7DD3FC"
+                               FontFamily="Consolas"
+                               FontSize="8.5"
+                               FontWeight="Bold"
+                               HorizontalAlignment="Center"
+                               Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- EXPANDED GAME-BOOSTER SLIDE-OUT SIDEBAR WITH M'AID ON THE CHATBOX -->
+        <Grid x:Name="ExpandedView" Margin="6,8,0,8">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="DrawerSlideTransform" X="0" />
+            </Grid.RenderTransform>
+
+            <Border x:Name="DrawerBorder"
+                    Background="#F20D1224"
+                    BorderBrush="#88FBBF24"
+                    BorderThickness="1.3,1.3,0,1.3"
+                    CornerRadius="20,0,0,20">
+                <Border.Effect>
+                    <DropShadowEffect Color="#000000" BlurRadius="24" ShadowDepth="4" Opacity="0.68" />
+                </Border.Effect>
+
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- ROW 0: TOP TITLE BAR + COLLAPSE / DOCK / GHOST CONTROLS -->
+                    <Border Grid.Row="0"
+                            Background="#B3141B36"
+                            CornerRadius="19,0,0,0"
+                            Padding="12,8"
+                            BorderBrush="#1EFFFFFF"
+                            BorderThickness="0,0,0,1"
+                            MouseRightButtonUp="Sidebar_MouseRightButtonUp">
+                        <DockPanel>
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                                <TextBlock Text="✨ M'aid" Foreground="#FCD34D" FontWeight="Bold" FontSize="13" />
+                                <Border Background="#26F472B6"
+                                        BorderBrush="#66F472B6"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="6,1"
+                                        Margin="7,0,0,0">
+                                    <TextBlock x:Name="BondBadgeText"
+                                               Text="Lv.1"
+                                               Foreground="#FBCFE8"
+                                               FontSize="10"
+                                               FontWeight="SemiBold" />
+                                </Border>
+                                <Border x:Name="TimerBadge"
+                                        Visibility="Collapsed"
+                                        Background="#2638BDF8"
+                                        BorderBrush="#6638BDF8"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="6,1"
+                                        Margin="5,0,0,0">
+                                    <TextBlock x:Name="TimerBadgeText"
+                                               Text="25:00"
+                                               Foreground="#BAE6FD"
+                                               FontFamily="Consolas"
+                                               FontSize="10"
+                                               FontWeight="Bold" />
+                                </Border>
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                                <Button x:Name="LiveWatchToggleBtn"
+                                        Content="🟢 30s"
+                                        ToolTip="Toggle Active 30s Screen Commentary On/Off"
+                                        Style="{StaticResource PillButtonStyle}"
+                                        Padding="6,2"
+                                        Margin="0,0,4,0"
+                                        Click="ToggleLiveWatch_Click" />
+                                <Button Content="⇆"
+                                        ToolTip="Switch Left / Right screen edge"
+                                        Style="{StaticResource PillButtonStyle}"
+                                        Padding="6,2"
+                                        Margin="0,0,4,0"
+                                        Click="FlipDockSide_Click" />
+                                <Button x:Name="CollapseDrawerBtn"
+                                        Content="▶"
+                                        ToolTip="Tuck back to side handle"
+                                        Style="{StaticResource PillButtonStyle}"
+                                        Padding="7,2"
+                                        Click="CollapseSidebar_Click" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- ROW 1: M'AID STAGE INTEGRATED RIGHT ON TOP OF THE CHATBOX -->
+                    <Border Grid.Row="1"
+                            Padding="10,8,10,8"
+                            BorderBrush="#1EFFFFFF"
+                            BorderThickness="0,0,0,1">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#FF171E3B" Offset="0" />
+                                <GradientStop Color="#FF0D1224" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="124" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- M'aid Sprite inside the chatbox header -->
+                            <Grid Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                                <Ellipse Width="106" Height="106" VerticalAlignment="Center" Opacity="0.22">
+                                    <Ellipse.Fill>
+                                        <RadialGradientBrush>
+                                            <GradientStop Color="#FFFBBF24" Offset="0" />
+                                            <GradientStop Color="#00FBBF24" Offset="1" />
+                                        </RadialGradientBrush>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                                <Image x:Name="MaidSpriteImage"
+                                       Height="146"
+                                       Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                       Cursor="Hand"
+                                       ToolTip="Tap M'aid for a quick reaction!"
+                                       MouseLeftButtonUp="MaidSprite_Tap">
+                                    <Image.RenderTransform>
+                                        <TranslateTransform x:Name="SpriteFloatTransform" Y="0" />
+                                    </Image.RenderTransform>
+                                </Image>
+                            </Grid>
+
+                            <!-- Mood + Quick GameBooster Action Grid beside M'aid -->
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <Border Background="#2638BDF8"
+                                            BorderBrush="#5538BDF8"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="7,2">
+                                        <TextBlock x:Name="MoodStatusText"
+                                                   Text="● Teasing"
+                                                   Foreground="#E0F2FE"
+                                                   FontSize="10.5"
+                                                   FontWeight="SemiBold" />
+                                    </Border>
+                                </StackPanel>
+
+                                <TextBlock x:Name="ActiveWindowLabel"
+                                           Text="Watching desktop..."
+                                           Foreground="#94A3B8"
+                                           FontSize="10.5"
+                                           TextTrimming="CharacterEllipsis"
+                                           Margin="0,0,0,8" />
+
+                                <!-- Game Booster style 2x2 quick action buttons -->
+                                <UniformGrid Columns="2" Rows="2">
+                                    <Button Content="👁 Look"
+                                            ToolTip="Read my screen with Gemini Vision (Alt+M)"
+                                            Style="{StaticResource AccentButtonStyle}"
+                                            Margin="0,0,4,4"
+                                            Click="LookAtScreen_Click" />
+                                    <Button x:Name="FocusTimerBtn"
+                                            Content="⏱ 25m"
+                                            ToolTip="Start or pause 25m Focus Timer"
+                                            Style="{StaticResource PillButtonStyle}"
+                                            Margin="0,0,0,4"
+                                            Click="ToggleFocusTimer_Click" />
+                                    <Button Content="👻 Ghost"
+                                            ToolTip="Click-through Gaming Ghost Mode (Alt+G)"
+                                            Style="{StaticResource PillButtonStyle}"
+                                            Margin="0,0,4,0"
+                                            Click="ToggleGhostMode_Click" />
+                                    <Button Content="🧠 Mind"
+                                            ToolTip="API Key, Vision, Personality Dials, Memories &amp; Projects"
+                                            Style="{StaticResource PillButtonStyle}"
+                                            Click="OpenSettings_Click" />
+                                </UniformGrid>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- ROW 2: SCROLLABLE BUBBLE CHATBOX -->
+                    <ScrollViewer x:Name="ChatScrollViewer"
+                                  Grid.Row="2"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Padding="10,10">
+                        <StackPanel x:Name="ChatMessagesPanel" />
+                    </ScrollViewer>
+
+                    <!-- ROW 3: CHAT INPUT BAR + SCREEN GLANCE CHECKBOX -->
+                    <Border Grid.Row="3"
+                            Background="#CC0A0E1E"
+                            BorderBrush="#22FFFFFF"
+                            BorderThickness="0,1,0,0"
+                            CornerRadius="0,0,0,19"
+                            Padding="10,8">
+                        <StackPanel>
+                            <Border Background="#FF131932"
+                                    BorderBrush="#40FFFFFF"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="8,5">
+                                <DockPanel>
+                                    <Button x:Name="SendChatBtn"
+                                            DockPanel.Dock="Right"
+                                            Content="Send"
+                                            Style="{StaticResource AccentButtonStyle}"
+                                            Padding="11,4"
+                                            Margin="6,0,0,0"
+                                            Click="SendChat_Click" />
+                                    <TextBox x:Name="ChatInputBox"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             Foreground="#F8FAFC"
+                                             CaretBrush="#FBBF24"
+                                             FontSize="12.5"
+                                             VerticalContentAlignment="Center"
+                                             KeyDown="ChatInputBox_KeyDown" />
+                                </DockPanel>
+                            </Border>
+
+                            <DockPanel Margin="2,6,2,0">
+                                <CheckBox x:Name="AttachScreenCheck"
+                                          Content="👁 Include screen glance"
+                                          Foreground="#CBD5E1"
+                                          FontSize="10.5"
+                                          VerticalContentAlignment="Center"
+                                          IsChecked="False" />
+                                <TextBlock x:Name="PrivacyHintText"
+                                           DockPanel.Dock="Right"
+                                           HorizontalAlignment="Right"
+                                           Text="🛡️ Privacy Shield On"
+                                           Foreground="#64748B"
+                                           FontSize="10" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
